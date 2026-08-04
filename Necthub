@@ -1,0 +1,101 @@
+local R = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local W = R:CreateWindow({Name = "Entrenched Hub", LoadingTitle = "Loading...", ConfigurationSaving = {Enabled = false}, KeySystem = false})
+local T = W:CreateTab("Combat & Visuals", 4483362458)
+
+local A, E, SF, FR, HB = false, false, false, 150, false
+
+local SG = Instance.new("ScreenGui", game:GetService("CoreGui"))
+SG.IgnoreGuiInset = true
+
+local FC = Instance.new("Frame", SG)
+FC.AnchorPoint = Vector2.new(0.5, 0.5)
+FC.Position = UDim2.new(0.5, 0, 0.5, 0)
+FC.Size = UDim2.new(0, FR * 2, 0, FR * 2)
+FC.BackgroundTransparency = 1
+FC.Visible = false
+
+local UIC = Instance.new("UICorner", FC)
+UIC.CornerRadius = UDim.new(1, 0)
+
+local US = Instance.new("UIStroke", FC)
+US.Color = Color3.fromRGB(255, 255, 255)
+US.Thickness = 1
+
+T:CreateToggle({Name = "มองทะลุเฉพาะศัตรู (ESP)", CurrentValue = false, Callback = function(v) E = v end})
+T:CreateToggle({Name = "ล็อคเป้าเฉพาะศัตรู (Aimbot)", CurrentValue = false, Callback = function(v) A = v end})
+T:CreateToggle({Name = "ขยาย Hitbox (ขนาดสมดุล ไม่บัคดาเมจ)", CurrentValue = false, Callback = function(v) HB = v end})
+T:CreateToggle({Name = "แสดงวง FOV", CurrentValue = false, Callback = function(v) SF = v; FC.Visible = v end})
+
+T:CreateSlider({
+   Name = "ขนาดวง FOV",
+   Range = {50, 500},
+   Increment = 10,
+   CurrentValue = 150,
+   Callback = function(v)
+      FR = v
+      FC.Size = UDim2.new(0, v * 2, 0, v * 2)
+   end
+})
+
+local P, RS, LP, C = game:GetService("Players"), game:GetService("RunService"), game.Players.LocalPlayer, workspace.CurrentCamera
+
+RS.RenderStepped:Connect(function()
+   if E then
+      for _, p in ipairs(P:GetPlayers()) do
+         if p ~= LP and p.Team ~= LP.Team and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and not p.Character:FindFirstChild("ESPHighlight") then
+            local h = Instance.new("Highlight")
+            h.Name, h.Adornee, h.FillColor, h.OutlineColor, h.Parent = "ESPHighlight", p.Character, Color3.fromRGB(255,0,0), Color3.fromRGB(255,255,255), p.Character
+         end
+      end
+   else
+      for _, p in ipairs(P:GetPlayers()) do
+         if p.Character and p.Character:FindFirstChild("ESPHighlight") then p.Character.ESPHighlight:Destroy() end
+      end
+   end
+
+   -- ระบบขยาย Hitbox ขนาด 4x4x4 (จุดลงตัวเพื่อให้ยิงโดนง่ายและเซิร์ฟเวอร์คำนวณดาเมจทัน)
+   for _, p in ipairs(P:GetPlayers()) do
+      if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+         local hrp = p.Character.HumanoidRootPart
+         if HB and p.Team ~= LP.Team then
+            hrp.Size = Vector3.new(4, 4, 4)
+            hrp.Transparency = 0.6
+            hrp.CanCollide = false
+         else
+            hrp.Size = Vector3.new(2, 2, 1)
+            hrp.Transparency = 1
+         end
+      end
+   end
+
+   if A then
+      local t, dist = nil, math.huge
+      local sz = C.ViewportSize / 2
+      
+      local raycastParams = RaycastParams.new()
+      raycastParams.FilterDescendantsInstances = {LP.Character}
+      raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+      raycastParams.IgnoreWater = true
+
+      for _, p in ipairs(P:GetPlayers()) do
+         if p ~= LP and p.Team ~= LP.Team and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
+            local rp = p.Character.HumanoidRootPart
+            local sp, on = C:WorldToViewportPoint(rp.Position)
+            if on then
+               local d = (Vector2.new(sp.X, sp.Y) - sz).Magnitude
+               if d <= FR and d < dist then 
+                  local result = workspace:Raycast(C.CFrame.Position, rp.Position - C.CFrame.Position, raycastParams)
+                  if result and result.Instance:IsDescendantOf(p.Character) then
+                     dist, t = d, rp 
+                  end
+               end
+            end
+         end
+      end
+      if t then 
+         C.CFrame = CFrame.new(C.CFrame.Position, t.Position) 
+      end
+   end
+end)
+
+R:Notify({Title = "สำเร็จ!", Content = "อัปเดต Hitbox ขนาด 4x4 ลดอาการดาเมจไม่ขึ้น", Duration = 3})
